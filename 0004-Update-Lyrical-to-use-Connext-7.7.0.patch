@@ -1,4 +1,4 @@
-From 9529fc7987ade41d74d687ca7ea8477558fe9655 Mon Sep 17 00:00:00 2001
+From 0567a998d948bc92b3a514072d6b382c37b347b9 Mon Sep 17 00:00:00 2001
 From: Chris Lalancette <clalancette@gmail.com>
 Date: Fri, 5 Jun 2026 13:23:38 -0400
 Subject: [PATCH 4/4] Update Lyrical to use Connext 7.7.0.
