@@ -16,6 +16,7 @@
 
 #include "rmw/event.h"
 #include "rmw/get_node_info_and_types.h"
+#include "rmw/get_service_endpoint_info.h"
 #include "rmw/get_service_names_and_types.h"
 #include "rmw/get_topic_endpoint_info.h"
 #include "rmw/get_topic_names_and_types.h"
@@ -323,6 +324,31 @@ rmw_get_subscriptions_info_by_topic(
     node, allocator, topic_name, no_mangle, subscriptions_info);
 }
 
+rmw_ret_t
+rmw_get_clients_info_by_service(
+  const rmw_node_t * node,
+  rcutils_allocator_t * allocator,
+  const char * service_name,
+  bool no_mangle,
+  rmw_service_endpoint_info_array_t * clients_info)
+{
+  return rmw_api_connextdds_get_clients_info_by_service(
+    node, allocator, service_name, no_mangle, clients_info);
+}
+
+
+rmw_ret_t
+rmw_get_servers_info_by_service(
+  const rmw_node_t * node,
+  rcutils_allocator_t * allocator,
+  const char * service_name,
+  bool no_mangle,
+  rmw_service_endpoint_info_array_t * servers_info)
+{
+  return rmw_api_connextdds_get_servers_info_by_service(
+    node, allocator, service_name, no_mangle, servers_info);
+}
+
 /*****************************************************************************
  * Node API
  *****************************************************************************/
@@ -589,7 +615,7 @@ rmw_ret_t
 rmw_send_response(
   const rmw_service_t * service,
   rmw_request_id_t * request_id,
-  void * ros_response)
+  const void * ros_response)
 {
   return rmw_api_connextdds_send_response(service, request_id, ros_response);
 }
@@ -1007,15 +1033,19 @@ rmw_feature_supported(rmw_feature_t feature)
 {
   switch (feature) {
     case RMW_FEATURE_MESSAGE_INFO_RECEPTION_SEQUENCE_NUMBER:
+      [[fallthrough]];
     case RMW_FEATURE_MESSAGE_INFO_PUBLICATION_SEQUENCE_NUMBER:
       {
         return true;
       }
-    default:
+    case RMW_MIDDLEWARE_SUPPORTS_TYPE_DISCOVERY:
+      [[fallthrough]];
+    case RMW_MIDDLEWARE_CAN_TAKE_DYNAMIC_MESSAGE:
       {
         return false;
       }
   }
+  return false;
 }
 
 /******************************************************************************

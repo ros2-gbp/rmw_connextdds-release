@@ -1,15 +1,18 @@
 # ROS 2 Middleware Layer for RTI Connext DDS
 
-This repository contains two novel implementations of the [ROS 2](https://docs.ros.org/en/rolling)
+>[!IMPORTANT]
+This README focuses on Connext RMW configuration and repository-specific development information.
+For installation instructions, tutorials, and high-level release notes, see the [RTI Connext and ROS 2](https://community.rti.com/static/documentation/ros/index.html) User's Manual in the RTI Community documentation.
+
+This repository contains an implementation of the [ROS 2](https://docs.ros.org/en/rolling)
 RMW layer which allow developers to deploy their ROS applications on top of
 [RTI Connext DDS Professional](https://www.rti.com/products/connext-dds-professional)
-and [RTI Connext DDS Micro](https://www.rti.com/products/connext-dds-micro).
 
 The repository provides two RMW packages:
 
 - `rmw_connextdds`
 
-- `rmw_connextddsmicro`
+- `rmw_connextddsmicro` (deprecated)
 
 Package `rmw_connextdds` is meant to be a replacement for [`rmw_connext_cpp`](https://github.com/ros2/rmw_connext).
 This new implementation resolves several performance issues, and it improves out-of-the-box
@@ -20,7 +23,7 @@ active development.
 Please consider reporting any [issue](https://github.com/rticommunity/rmw_connextdds/issues)
 that you may experience, while monitoring the repository for frequent updates.*
 
-For any questions or feedback, feel free to reach out to robotics@rti.com.
+For any questions or feedback, feel free to reach out to rti-ros-team@rti.com.
 
 ## Quick Start
 
@@ -34,11 +37,11 @@ For any questions or feedback, feel free to reach out to robotics@rti.com.
 2. Configure RTI Connext DDS Professional and/or RTI Connext DDS Micro on your
    system (see [Requirements](#rti-connext-dds-requirements)). Make the installation(s)
    available via environment variables, e.g. by using the provided
-   `rtisetenv_<architecture>.bash` script (replace `~/rti_connext_dds-6.0.1` with
+   `rtisetenv_<architecture>.bash` script (replace `~/rti_connext_dds-7.7.0` with
    the path of your Connext installation):
 
    ```sh
-    source ~/rti_connext_dds-6.0.1/resource/scripts/rtisetenv_x64Linux4gcc7.3.0.bash
+    source ~/rti_connext_dds-7.7.0/resource/scripts/rtisetenv_x64Linux4gcc8.5.0.bash
     export CONNEXTDDS_DIR=${NDDSHOME}
     ```
 
@@ -113,8 +116,8 @@ valid installation is detected, the packages will be skipped and not be built.
 
 |RMW|RTI Product|Environment Variable(s)|Required|Default|
 |---|-----------|-----------------------|--------|-------|
-|`rmw_connextdds`|RTI Connext DDS Professional 5.3.1, or 6.x|`CONNEXTDDS_DIR`, or `NDDSHOME`|Yes|None|
-|`rmw_connextddsmicro`|RTI Connext DDS Micro 3.x |`RTIMEHOME`|No (if RTI Connext DDS Professional 6.x is available)|Guessed from contents of RTI Connext DDS Professional installation (6.x only, 5.3.1 users must specify `RTIMEHOME`).|
+|`rmw_connextdds`|RTI Connext DDS Professional 7.7.0|`CONNEXTDDS_DIR`, or `NDDSHOME`|Yes|None|
+|`rmw_connextddsmicro`|RTI Connext DDS Micro 3.x |`RTIMEHOME`|No (if RTI Connext DDS Professional 7.7.0 is available)|Guessed from contents of RTI Connext DDS Professional installation|
 
 ### Multiple versions of RTI Connext DDS Professional
 
@@ -131,7 +134,7 @@ have installed RTI Connext DDS Professional 5.3.1 via the `apt` package
 If `rmw_connext_cpp` is installed via debian package
 `ros-<version>-rmw-connext-cpp`, variable `${NDDSHOME}` will always be
 hard-coded to the install location of the `apt` package
-(`/opt/rti.com/rti_connext_dds-5.3.1`).
+(`/opt/rti.com/rti_connext_dds-<version>`).
 
 In this case, you can use `${CONNEXTDDS_DIR}` to point to a Connext 6.x
 installation, making sure to source script
@@ -160,7 +163,8 @@ variables.
 - [RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY](#RMW_CONNEXT_PARTICIPANT_QOS_OVERRIDE_POLICY)
 - [RMW_CONNEXT_REQUEST_REPLY_MAPPING](#RMW_CONNEXT_REQUEST_REPLY_MAPPING)
 - [RMW_CONNEXT_UDP_INTERFACE](#RMW_CONNEXT_UDP_INTERFACE)
-- [RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE](#RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE)
+- [RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE](#RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE)
+- [RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE](#RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE)
 
 ### RMW_CONNEXT_CYCLONE_COMPATIBILITY_MODE
 
@@ -213,13 +217,26 @@ its defaults.
 ### RMW_CONNEXT_DISABLE_RELIABILITY_OPTIMIZATIONS
 
 By default, `rmw_connextdds` will modify the QoS of each reliable DataWriter
-and DataReader to improve the responsiveness of the RTPS [reliability protocol](https://community.rti.com/static/documentation/connext-dds/6.0.1/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/Using_QosPolicies_to_Tune_the_Reliable_P.htm?tocpath=Part%203%3A%20Advanced%20Concepts%7C11.%20Reliable%20Communications%7C11.3%20Using%20QosPolicies%20to%20Tune%20the%20Reliable%20Protocol%7C_____0#reliable_1394042328_776265).
+and DataReader to improve the responsiveness of the RTPS [reliability protocol](https://community.rti.com/static/documentation/connext-dds/7.3.0/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/Using_QosPolicies_to_Tune_the_Reliable_P.htm?tocpath=Part%203%3A%20Advanced%20Concepts%7C11.%20Reliable%20Communications%7C11.3%20Using%20QosPolicies%20to%20Tune%20the%20Reliable%20Protocol%7C_____0#reliable_1394042328_776265).
 
-For example, the ["heartbeat period"](https://community.rti.com/static/documentation/connext-dds/6.0.1/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/Controlling_Heartbeats_and_Retries.htm#reliable_1394042328_785637)
+For example, the ["heartbeat period"](https://community.rti.com/static/documentation/connext-dds/7.3.0/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/Controlling_Heartbeats_and_Retries.htm#reliable_1394042328_785637)
 is sped up from 3 seconds to 100 milliseconds.
 
 These optimizations may be disabled using variable
 `RMW_CONNEXT_DISABLE_RELIABILITY_OPTIMIZATIONS`.
+
+### RTI_MONITORING2_ENABLE
+
+By default, Connext enables [RTI Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html)
+on the DomainParticipantFactory. This can be changed in an XML QoS profile via
+the `<monitoring>` settings or by setting the environment variable
+`RTI_MONITORING2_ENABLE`. Setting `RTI_MONITORING2_ENABLE` to false will disable
+the Monitoring Library. For more information on enabling and using the 
+RTI Monitoring 2.0 Library, see [Enabling Monitoring Library 2.0](https://community.rti.com/static/documentation/connext-dds/current/doc/manuals/connext_dds_professional/observability/library.html#enabling-monitoringlibrary2-heading).
+
+Monitoring is currently disabled entirely on Windows to avoid an access
+violation during process teardown (see
+[rmw_connextdds#248](https://github.com/ros2/rmw_connextdds/issues/248)).
 
 ### RMW_CONNEXT_ENDPOINT_QOS_OVERRIDE_POLICY
 
@@ -260,7 +277,7 @@ The values will be parsed, trimmed, and stored in QoS field
 value it previously contained.
 
 While both `rmw_connextdds` and `rmw_connextddsmicro` will honor this variable,
-[equivalent, and more advanced, functionality is already available in RTI Connext DDS](https://community.rti.com/static/documentation/connext-dds/6.0.1/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/ConfigPeersListUsed_inDiscov.htm),
+[equivalent, and more advanced, functionality is already available in RTI Connext DDS](https://community.rti.com/static/documentation/connext-dds/7.3.0/doc/manuals/connext_dds/html_files/RTI_ConnextDDS_CoreLibraries_UsersManual/Content/UsersManual/ConfigPeersListUsed_inDiscov.htm),
 for example using variable `NDDS_DISCOVERY_PEERS`.
 
 For this reason, only users of `rmw_connextddsmicro` should consider specifying
@@ -299,9 +316,9 @@ from Connext.
 
 If this variable is unspecified, or set to `all`, then `rmw_connextdds` will modify
 the default DomainParticipantQos with settings derived from ROS 2 options (e.g.
-"localhost only", or "node enclave"), and some additional optimizations meant to
-improve the out of the box experiene (e.g. speed up endpoint discovery, and increase
-the size of type information shared via discovery).
+"node enclave"), and some additional optimizations meant to improve the out of
+the box experiene (e.g. speed up endpoint discovery, and increase the size of type
+information shared via discovery).
 
 If the variable is set to `basic`, then only those settings associated with ROS 2
 options will be modified.
@@ -390,14 +407,44 @@ RMW_CONNEXT_UDP_INTERFACE=eth0 \
 
 This variable is not used by `rmw_connextdds`.
 
-### RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE
+### RMW_CONNEXT_USER_TOPICS_PUBLISH_MODE
 
-`rmw_connextdds` will always set `DDS_DataWriterQos::publish_mode::kind` of
-any DataWriter it creates to `DDS_ASYNCHRONOUS_PUBLISH_MODE_QOS`, in order to
-enable out of the box support for "large data".
+`rmw_connextdds` will always set `DDS_DataWriterQos::publish_mode::kind` of any
+user DataWriter it creates to the default value of Connext (Synchronous publish
+mode) or to the value of a provided XML file.
 
-This behavior might not be always desirable, and it can be disabled by setting
-`RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE` to a non-empty value.
+To override this behavior, you can set this variable to any of these values:
+
+- *synchronous*: Set publish mode of every user DataWriter to Synchronous.
+- *asynchronous*: Set publish mode of every user DataWriter to Asynchronous.
+- *auto*: Connext will choose the publish mode according to the QoS XML
+  configuration. If no XML file is used, Connext will use the default publish
+  mode (Synchronous).
 
 This variable is not used by `rmw_connextddsmicro`, since it doesn't
 automatically override `DDS_DataWriterQos::publish_mode::kind`.
+
+### RMW_CONNEXT_DISCOVERY_TOPICS_PUBLISH_MODE
+
+`rmw_connextdds` will always set
+`DDS_DiscoveryConfigQosPolicy::publication_writer_publish_mode::kind`,
+`DDS_DiscoveryConfigQosPolicy::subscription_writer_publish_mode::kind` and
+`DDS_DiscoveryConfigQosPolicy::participant_configuration_writer_publish_mode::kind`
+of any built-in publication, subscription and participant configuration (SPDP2)
+DataWriter to the default value of Connext (Synchronous publish mode) or to the
+value of a provided XML file.
+
+To override this behavior, you can set this variable to any of these values:
+
+- *synchronous*: Set publish mode of every built-in publication, subscription
+  and participant configuration DataWriter to Synchronous.
+- *asynchronous*: Set publish mode of every built-in publication, subscription
+  and participant configuration DataWriter to Asynchronous.
+- *auto*: Connext chooses the publish mode according to the QoS XML
+  configuration. If no XML file is used, Connext will use the default publish
+  mode (Synchronous).
+
+This variable is not used by `rmw_connextddsmicro` because it doesn't
+expose `DDS_DiscoveryConfigQosPolicy::publication_writer_publish_mode::kind`,
+`DDS_DiscoveryConfigQosPolicy::subscription_writer_publish_mode::kind` and
+`DDS_DiscoveryConfigQosPolicy::participant_configuration_writer_publish_mode::kind`.

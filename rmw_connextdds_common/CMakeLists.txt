@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-cmake_minimum_required(VERSION 3.5)
+cmake_minimum_required(VERSION 3.20)
 
 project(rmw_connextdds_common)
 
@@ -38,9 +38,9 @@ function(rtirmw_add_library)
       ${ARGN} # current function arguments
     )
 
-    # Default to C++17
+    # Default to C++20
     if(NOT CMAKE_CXX_STANDARD)
-        set(CMAKE_CXX_STANDARD 17)
+        set(CMAKE_CXX_STANDARD 20)
         set(CMAKE_CXX_STANDARD_REQUIRED ON)
     endif()
 
@@ -58,9 +58,6 @@ function(rtirmw_add_library)
 
     target_link_libraries(${_rti_build_NAME}
         ${_rti_build_LIBRARIES}
-        fastcdr)
-
-    ament_target_dependencies(${_rti_build_NAME}
         ${_rti_build_DEPS})
 
     set(_extra_defines)
@@ -74,6 +71,7 @@ function(rtirmw_add_library)
             RMW_VERSION_MINOR=${rmw_VERSION_MINOR}
             RMW_VERSION_PATCH=${rmw_VERSION_PATCH}
             RMW_CONNEXT_DDS_API=RMW_CONNEXT_DDS_API_${_rti_build_API}
+            $<$<PLATFORM_ID:Windows>:NOMINMAX>
             ${_rti_build_DEFINES}
             ${_extra_defines}
     )
@@ -107,11 +105,25 @@ endfunction()
 ################################################################################
 # Load external dependencies
 ################################################################################
+set(RMW_CONNEXT_TARGET_DEPS
+    rcutils::rcutils
+    rcpputils::rcpputils
+    rmw::rmw
+    rmw_dds_common::rmw_dds_common_library
+    tracetools::tracetools
+    fastcdr
+    rosidl_runtime_c::rosidl_runtime_c
+    rosidl_runtime_cpp::rosidl_runtime_cpp
+    rosidl_typesupport_fastrtps_c::rosidl_typesupport_fastrtps_c
+    rosidl_typesupport_fastrtps_cpp::rosidl_typesupport_fastrtps_cpp
+    rosidl_typesupport_introspection_c::rosidl_typesupport_introspection_c
+    rosidl_typesupport_introspection_cpp::rosidl_typesupport_introspection_cpp)
 set(RMW_CONNEXT_DEPS
     rcutils
     rcpputils
     rmw
     rmw_dds_common
+    rmw_security_common
     tracetools
     fastcdr
     rosidl_runtime_c
@@ -198,7 +210,7 @@ else()
     if("${CONNEXTDDS_VERSION}" VERSION_LESS "6.0.0")
       list(APPEND extra_defines "RMW_CONNEXT_DDS_API_PRO_LEGACY=1")
     endif()
-    if(CONNEXTDDS_ARCH MATCHES ".*Win.*")
+    if(CONNEXTDDS_ARCH MATCHES ".*Win.*" AND "${CONNEXTDDS_VERSION}" VERSION_LESS "6.0.0")
       list(APPEND extra_defines "RMW_CONNEXT_BUILTIN_CFT_COMPATIBILITY_MODE=1")
     endif()
     rtirmw_add_library(
@@ -213,7 +225,7 @@ else()
                   include/rmw_connextdds/typecode.hpp
                   include/rmw_connextdds/dds_api_ndds.hpp
                   include/rmw_connextdds/custom_sql_filter.hpp
-        DEPS      ${RMW_CONNEXT_DEPS}
+        DEPS      ${RMW_CONNEXT_TARGET_DEPS}
         LIBRARIES RTIConnextDDS::c_api
         DEFINES   ${extra_defines})
 endif()
@@ -278,7 +290,7 @@ else()
                 src/rtime/rmw_type_support_rtime.cpp
                 src/rtime/dds_api_rtime.cpp
                 include/rmw_connextdds/dds_api_rtime.hpp
-      DEPS      ${RMW_CONNEXT_DEPS}
+      DEPS      ${RMW_CONNEXT_TARGET_DEPS}
       LIBRARIES RTIConnextDDSMicro::c_api
                 RTIConnextDDSMicro::netiosdm
                 RTIConnextDDSMicro::netioshmem

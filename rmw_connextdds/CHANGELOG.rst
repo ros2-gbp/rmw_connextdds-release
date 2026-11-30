@@ -2,26 +2,90 @@
 Changelog for package rmw_connextdds
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-0.22.4 (2026-11-03)
+1.3.2 (2026-11-30)
+------------------
+* Remove deprecated RMW_CONNEXT_USE_DEFAULT_PUBLISH_MODE (`#272 <https://github.com/ros2/rmw_connextdds/issues/272>`_)
+* Make rmw_send_response take a const response (`#267 <https://github.com/ros2/rmw_connextdds/issues/267>`_)
+* Contributors: Christophe Bedard, Tomoya Fujita
+
+1.3.1 (2026-11-03)
+------------------
+* Revert "Wait for same-participant matches when creating endpoints."
+* Wait for same-participant matches when creating endpoints.
+* Register multi-line rmw_output_prefixes for the RTI license notice (`#255 <https://github.com/ros2/rmw_connextdds/issues/255>`_)
+* Silence MSVC C5033 from the RTI skiplist macro (`#262 <https://github.com/ros2/rmw_connextdds/issues/262>`_)
+* deleted ament_export_libraries() (`#260 <https://github.com/ros2/rmw_connextdds/issues/260>`_)
+* Use the SPDX identifier Apache-2.0 in package.xml license tags (`#258 <https://github.com/ros2/rmw_connextdds/issues/258>`_)
+* Clean up legacy functionality (`#257 <https://github.com/ros2/rmw_connextdds/issues/257>`_)
+* Remove rmw_connextdds_common as a dependency of rmw_connextdds (`#254 <https://github.com/ros2/rmw_connextdds/issues/254>`_)
+* Add TypeObject V2 tests to Connext RMW, fix initialization of Connext type plugins (`#253 <https://github.com/ros2/rmw_connextdds/issues/253>`_)
+* Add Keyed Topics unit tests along with unit tests skeleton (`#247 <https://github.com/ros2/rmw_connextdds/issues/247>`_)
+* Switch to C++20 (`#244 <https://github.com/ros2/rmw_connextdds/issues/244>`_)
+* Contributors: Chris Lalancette, Ekeno Lokwakai, Francisco Gallego Salido, Michael Carroll, oliviadorenczrti
+
+1.3.0 (2026-05-07)
+------------------
+* fix: Fixed compilation on MSVC 2022 (`#225 <https://github.com/ros2/rmw_connextdds/issues/225>`_)
+* Contributors: Janosch Machowinski
+
+1.2.5 (2026-04-14)
+------------------
+
+* Remove default from switch with enum to enable compiler warnings (`#216 <https://github.com/ros2/rmw_connextdds/issues/216>`_)
+
+* Contributors: Tomoya Fujita
+
+1.2.4 (2025-11-18)
+------------------
+* add : get clients,servers info (`#154 <https://github.com/ros2/rmw_connextdds/issues/154>`_)
+* fix: remove superflous `buildtool_export_depend` (`#206 <https://github.com/ros2/rmw_connextdds/issues/206>`_)
+* Contributors: Bas Zalmstra, Minju, Lee
+
+1.2.3 (2025-10-20)
+------------------
+
+1.2.2 (2025-07-29)
+------------------
+* Fix cmake deprecation (`#198 <https://github.com/ros2/rmw_connextdds/issues/198>`_)
+* Contributors: mosfet80
+
+1.2.1 (2025-07-01)
+------------------
+
+1.2.0 (2025-04-25)
+------------------
+
+1.1.0 (2025-04-18)
+------------------
+* Switch buildtool to ament_cmake package (`#183 <https://github.com/ros2/rmw_connextdds/issues/183>`_)
+* Export a modern CMake target (`#179 <https://github.com/ros2/rmw_connextdds/issues/179>`_)
+* Contributors: Scott K Logan, Shane Loretz
+
+1.0.1 (2025-03-11)
+------------------
+* Added rmw_event_type_is_supported (`#173 <https://github.com/ros2/rmw_connextdds/issues/173>`_)
+* Contributors: Alejandro Hernández Cordero
+
+1.0.0 (2025-02-18)
+------------------
+
+0.25.1 (2025-02-17)
 -------------------
 
-0.22.3 (2026-01-21)
--------------------
-* fix: remove superflous `buildtool_export_depend` (backport `#206 <https://github.com/ros2/rmw_connextdds/issues/206>`_) (`#208 <https://github.com/ros2/rmw_connextdds/issues/208>`_)
-  * fix: remove superflous `buildtool_export_depend` (`#206 <https://github.com/ros2/rmw_connextdds/issues/206>`_)
-  As far as I understand this package does not expose an build time interface that requires `amend_cmake` so the `buildtool_export_depend` is not needed.
-  (cherry picked from commit 78ab48e6c43a8040599f0fa97e8e4d39a6121435)
-  Co-authored-by: Bas Zalmstra <4995967+baszalmstra@users.noreply.github.com>
-  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
-* Contributors: mergify[bot]
-
-0.22.2 (2025-10-21)
+0.25.0 (2024-12-20)
 -------------------
 
-0.22.1 (2025-03-12)
+0.24.2 (2024-10-03)
 -------------------
-* Added rmw_event_type_is_supported (`#173 <https://github.com/ros2/rmw_connextdds/issues/173>`_) (`#175 <https://github.com/ros2/rmw_connextdds/issues/175>`_)
-* Contributors: mergify[bot]
+
+0.24.1 (2024-07-29)
+-------------------
+
+0.24.0 (2024-06-17)
+-------------------
+
+0.23.0 (2024-04-26)
+-------------------
 
 0.22.0 (2024-04-09)
 -------------------

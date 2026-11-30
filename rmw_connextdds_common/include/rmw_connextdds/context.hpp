@@ -19,6 +19,7 @@
 #include <mutex>
 #include <regex>
 #include <string>
+#include <unordered_map>
 
 #include "rmw_connextdds/dds_api.hpp"
 #include "rmw_connextdds/log.hpp"
@@ -42,6 +43,13 @@ enum class RMW_Connext_RequestReplyMapping
   Extended
 };
 
+enum class RMW_Connext_PublishMode
+{
+  Synchronous,
+  Asynchronous,
+  Auto
+};
+
 // Definition of struct rmw_context_impl_s as declared in rmw/init.h
 struct rmw_context_impl_s
 {
@@ -63,7 +71,8 @@ public:
   DDS_DataReader * dr_subscriptions;
 
   /* Global configuration for QoS profiles */
-  bool use_default_publish_mode;
+  RMW_Connext_PublishMode user_topics_publish_mode = RMW_Connext_PublishMode::Auto;
+  RMW_Connext_PublishMode discovery_topics_publish_mode = RMW_Connext_PublishMode::Auto;
   RMW_Connext_RequestReplyMapping request_reply_mapping;
   bool cyclone_compatible{false};
 #if RMW_CONNEXT_LEGACY_RMW_COMPATIBILITY_MODE
@@ -83,13 +92,13 @@ public:
   {
     // Always override the default DomainParticipantQoS obtained at runtime from
     // Connext with RMW-specific configuration. This will include settings derived
-    // from ROS 2 configuration parameters (e.g. "localhost_only", or "enclave"),
-    // but also some additional configurations that the RMW performs arbitrarly
+    // from ROS 2 configuration parameters (e.g. "enclave"),
+    // but also some additional configurations that the RMW performs arbitrary
     // to improve the out of the box experience. Note that some of these customizations
     // can also be disabled individually (e.g. fast endpoint discovery).
     All,
     // Only perform basic modifications on the default DomainParticipantQos value
-    // based on ROS 2 configuration parameters (e.g. "localhost only", and "enclave").
+    // based on ROS 2 configuration parameters (e.g. "enclave").
     // All other RMW-specific customizations will not be applied.
     Basic,
     // Use the default DomainParticipantQoS returned by Connext without any modification.
@@ -125,6 +134,7 @@ public:
   bool is_shutdown{false};
 
   std::map<std::string, RMW_Connext_MessageTypeSupport *> registered_types;
+  std::unordered_map<DDS_Topic *, std::size_t> topic_ref_counts;
   std::mutex endpoint_mutex;
 
   explicit rmw_context_impl_s(rmw_context_t * const base);
@@ -146,8 +156,15 @@ public:
     const char * const topic_name,
     const char * const type_name,
     const bool internal,
-    DDS_Topic ** const topic,
-    bool & created);
+    DDS_Topic ** const topic);
+
+  void
+  retain_topic(DDS_Topic * const topic);
+
+  bool
+  release_topic(
+    DDS_DomainParticipant * const participant,
+    DDS_Topic * const topic);
 
   rmw_ret_t
   finalize();

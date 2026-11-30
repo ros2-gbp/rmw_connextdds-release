@@ -12,9 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cstring>
+
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <regex>
 #include <string>
 #include <unordered_map>
@@ -27,7 +30,7 @@
 #include "rmw_connextdds/discovery.hpp"
 #include "rmw_connextdds/graph_cache.hpp"
 
-#include "rmw_dds_common/security.hpp"
+#include "rmw_security_common/security.hpp"
 
 #include "rcutils/env.h"
 #include "rcutils/filesystem.h"
@@ -66,6 +69,11 @@ rmw_connextdds_initialize_participant_factory_qos()
   }
 
   qos.entity_factory.autoenable_created_entities = DDS_BOOLEAN_FALSE;
+#ifdef RTI_WIN32
+  // Disable monitoring on windows due to issues with cleanup of monitoring
+  // resources
+  qos.monitoring.enable = DDS_BOOLEAN_FALSE;
+#endif
 
   if (DDS_RETCODE_OK !=
     DDS_DomainParticipantFactory_set_qos(
@@ -188,11 +196,6 @@ rmw_context_impl_s::initialize_discovery_options(DDS_DomainParticipantQos & dp_q
         return RMW_RET_ERROR;
       }
       break;
-    default:
-      RMW_CONNEXT_LOG_ERROR_A_SET(
-        "Unknown value provided for automatic discovery range: %i",
-        range);
-      return RMW_RET_ERROR;
   }
 
   if (RMW_AUTOMATIC_DISCOVERY_RANGE_OFF == range) {
@@ -353,7 +356,7 @@ rmw_context_impl_s::initialize_participant_qos(DDS_DomainParticipantQos & dp_qos
         }
       }
       break;
-    default:
+    case rmw_context_impl_s::participant_qos_override_policy_t::Never:
       break;
   }
 
@@ -405,9 +408,27 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   static const char * const uri_prefix = "";
 #endif /* !RMW_CONNEXT_DDS_API_PRO_LEGACY */
 
-  std::unordered_map<std::string, std::string> security_files;
-  if (!rmw_dds_common::get_security_files(
-      uri_prefix, this->base->options.security_options.security_root_path, security_files))
+  rcutils_allocator_t allocator = rcutils_get_default_allocator();
+  rcutils_string_map_t security_files = rcutils_get_zero_initialized_string_map();
+  rcutils_ret_t ret = rcutils_string_map_init(&security_files, 0, allocator);
+
+  if (ret != RMW_RET_OK) {
+    RMW_SET_ERROR_MSG("Failed to initialize string map for security");
+    return RMW_RET_ERROR;
+  }
+
+  auto scope_exit_ws = rcpputils::make_scope_exit(
+    [&security_files]()
+    {
+      rcutils_ret_t ret = rcutils_string_map_fini(&security_files);
+      if (ret != RMW_RET_OK) {
+        RMW_SET_ERROR_MSG("Failed to fini string map for security");
+      }
+    });
+
+  if (get_security_files(
+      uri_prefix, this->base->options.security_options.security_root_path,
+    &security_files) != RMW_RET_OK)
   {
     RMW_CONNEXT_LOG_ERROR("couldn't find all security files");
     return RMW_RET_ERROR;
@@ -417,13 +438,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_IDENTITY_CA_PROPERTY,
-      security_files["IDENTITY_CA"].c_str(),
+      PROPERTY_NAME_DDS_SEC_AUTH_IDENTITY_CA,
+      std::string(rcutils_string_map_get(&security_files, "IDENTITY_CA")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_IDENTITY_CA_PROPERTY, security_files["IDENTITY_CA"].c_str())
+      PROPERTY_NAME_DDS_SEC_AUTH_IDENTITY_CA,
+      std::string(rcutils_string_map_get(&security_files, "IDENTITY_CA")).c_str())
     return RMW_RET_ERROR;
   }
 
@@ -431,13 +453,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_PERMISSIONS_CA_PROPERTY,
-      security_files["PERMISSIONS_CA"].c_str(),
+      PROPERTY_NAME_DDS_SEC_ACCESS_PERMISSIONS_CA,
+      std::string(rcutils_string_map_get(&security_files, "PERMISSIONS_CA")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_PERMISSIONS_CA_PROPERTY, security_files["PERMISSIONS_CA"].c_str())
+      PROPERTY_NAME_DDS_SEC_ACCESS_PERMISSIONS_CA,
+      std::string(rcutils_string_map_get(&security_files, "PERMISSIONS_CA")).c_str())
     return RMW_RET_ERROR;
   }
 
@@ -445,13 +468,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_PRIVATE_KEY_PROPERTY,
-      security_files["PRIVATE_KEY"].c_str(),
+      PROPERTY_NAME_DDS_SEC_AUTH_PRIVATE_KEY,
+      std::string(rcutils_string_map_get(&security_files, "PRIVATE_KEY")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_PRIVATE_KEY_PROPERTY, security_files["PRIVATE_KEY"].c_str())
+      PROPERTY_NAME_DDS_SEC_AUTH_PRIVATE_KEY,
+      std::string(rcutils_string_map_get(&security_files, "PRIVATE_KEY")).c_str())
     return RMW_RET_ERROR;
   }
 
@@ -460,13 +484,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_IDENTITY_CERTIFICATE_PROPERTY,
-      security_files["CERTIFICATE"].c_str(),
+      PROPERTY_NAME_DDS_SEC_AUTH_IDENTITY_CERTIFICATE,
+      std::string(rcutils_string_map_get(&security_files, "CERTIFICATE")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_IDENTITY_CERTIFICATE_PROPERTY, security_files["CERTIFICATE"].c_str())
+      PROPERTY_NAME_DDS_SEC_AUTH_IDENTITY_CERTIFICATE,
+      std::string(rcutils_string_map_get(&security_files, "CERTIFICATE")).c_str())
     return RMW_RET_ERROR;
   }
   /* XML file containing domain governance configuration, signed by
@@ -474,13 +499,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_GOVERNANCE_PROPERTY,
-      security_files["GOVERNANCE"].c_str(),
+      PROPERTY_NAME_DDS_SEC_ACCESS_GOVERNANCE,
+      std::string(rcutils_string_map_get(&security_files, "GOVERNANCE")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_GOVERNANCE_PROPERTY, security_files["GOVERNANCE"].c_str())
+      PROPERTY_NAME_DDS_SEC_ACCESS_GOVERNANCE,
+      std::string(rcutils_string_map_get(&security_files, "GOVERNANCE")).c_str())
     return RMW_RET_ERROR;
   }
 
@@ -489,13 +515,14 @@ rmw_context_impl_s::configure_security(DDS_DomainParticipantQos * const qos)
   if (DDS_RETCODE_OK !=
     DDS_PropertyQosPolicyHelper_assert_property(
       &qos->property,
-      DDS_SECURITY_PERMISSIONS_PROPERTY,
-      security_files["PERMISSIONS"].c_str(),
+      PROPERTY_NAME_DDS_SEC_ACCESS_PERMISSIONS,
+      std::string(rcutils_string_map_get(&security_files, "PERMISSIONS")).c_str(),
       RTI_FALSE))
   {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to assert DDS property: '%s' = '%s'",
-      DDS_SECURITY_PERMISSIONS_PROPERTY, security_files["PERMISSIONS"].c_str())
+      PROPERTY_NAME_DDS_SEC_ACCESS_PERMISSIONS,
+      std::string(rcutils_string_map_get(&security_files, "PERMISSIONS")).c_str())
     return RMW_RET_ERROR;
   }
 
@@ -840,32 +867,18 @@ rmw_context_impl_s::assert_topic(
   const char * const topic_name,
   const char * const type_name,
   const bool internal,
-  DDS_Topic ** const topic,
-  bool & created)
+  DDS_Topic ** const topic)
 {
   DDS_TopicDescription * const topic_existing =
     DDS_DomainParticipant_lookup_topicdescription(participant, topic_name);
 
   if (nullptr != topic_existing) {
-    if (internal) {
-      /* topics for "internal" endpoints are created while the participant
-         is still disabled, so find_topic() cannot be called.
-         Instead, we cast the topicdescription to a topic. The deletion
-         path will have to keep track that the endpoint didn't create
-         its topic, so not to try to delete it */
-      *topic = DDS_Topic_narrow(topic_existing);
-      created = false;
-    } else {
-      *topic =
-        DDS_DomainParticipant_find_topic(
-        participant,
-        DDS_TopicDescription_get_name(topic_existing),
-        &DDS_DURATION_ZERO);
-      if (nullptr == *topic) {
-        RMW_CONNEXT_LOG_ERROR_SET("failed to find topic from description")
-        return RMW_RET_ERROR;
-      }
-      created = true;
+    // Reuse the existing topic entity and rely on context-level ref counting
+    // to make topic deletion independent from endpoint destruction order.
+    *topic = DDS_Topic_narrow(topic_existing);
+    if (nullptr == *topic) {
+      RMW_CONNEXT_LOG_ERROR_SET("failed to narrow topic from description")
+      return RMW_RET_ERROR;
     }
     RMW_CONNEXT_LOG_DEBUG_A(
       "found topic: name=%s, type=%s\n",
@@ -882,20 +895,58 @@ rmw_context_impl_s::assert_topic(
       RMW_CONNEXT_LOG_ERROR_SET("failed to create reader's topic")
       return RMW_RET_ERROR;
     }
-    created = true;
     RMW_CONNEXT_LOG_DEBUG_A(
       "created topic: name=%s, type=%s\n",
       topic_name, type_name);
   }
 
+  this->retain_topic(*topic);
+
   if (!internal) {
     if (DDS_RETCODE_OK != DDS_Entity_enable(DDS_Topic_as_entity(*topic))) {
       RMW_CONNEXT_LOG_ERROR_SET("failed to enable topic")
+      if (!this->release_topic(participant, *topic)) {
+        RMW_CONNEXT_LOG_ERROR("failed to release topic after enable failure")
+      }
       return RMW_RET_ERROR;
     }
   }
 
   return RMW_RET_OK;
+}
+
+void
+rmw_context_impl_s::retain_topic(DDS_Topic * const topic)
+{
+  if (!this->topic_ref_counts.contains(topic)) {
+    this->topic_ref_counts.emplace(topic, 1);
+  } else {
+    ++this->topic_ref_counts[topic];
+  }
+}
+
+bool
+rmw_context_impl_s::release_topic(
+  DDS_DomainParticipant * const participant,
+  DDS_Topic * const topic)
+{
+  if (!this->topic_ref_counts.contains(topic)) {
+    RMW_CONNEXT_LOG_ERROR_SET("failed to release unknown topic reference")
+    return false;
+  }
+
+  // Only release the topic when no other entities reference it
+  if (--this->topic_ref_counts[topic] > 0) {
+    return true;
+  }
+
+  this->topic_ref_counts.erase(topic);
+  if (DDS_RETCODE_OK != DDS_DomainParticipant_delete_topic(participant, topic)) {
+    RMW_CONNEXT_LOG_ERROR_SET("failed to delete DDS Topic")
+    return false;
+  }
+
+  return true;
 }
 
 /******************************************************************************
@@ -937,7 +988,6 @@ rmw_api_connextdds_init_options_init(
   init_options->implementation_identifier = RMW_CONNEXTDDS_ID;
   init_options->allocator = allocator;
   init_options->impl = nullptr;
-  init_options->localhost_only = RMW_LOCALHOST_ONLY_DEFAULT;
   init_options->domain_id = RMW_DEFAULT_DOMAIN_ID;
   init_options->enclave = nullptr;
   init_options->security_options = rmw_get_zero_initialized_security_options();
@@ -970,15 +1020,19 @@ rmw_api_connextdds_init_options_copy(
   rmw_init_options_t tmp = *src;
 
   const rcutils_allocator_t * allocator = &src->allocator;
-  tmp.enclave = rcutils_strdup(tmp.enclave, *allocator);
-  if (nullptr != src->enclave && nullptr == tmp.enclave) {
-    return RMW_RET_BAD_ALLOC;
+  rmw_ret_t ret;
+  if (src->enclave != NULL) {
+    ret = rmw_enclave_options_copy(src->enclave, allocator, &tmp.enclave);
+    if (RMW_RET_OK != ret) {
+      return ret;
+    }
   }
   tmp.security_options = rmw_get_zero_initialized_security_options();
-  rmw_ret_t ret =
+  ret =
     rmw_security_options_copy(&src->security_options, allocator, &tmp.security_options);
   if (RMW_RET_OK != ret) {
-    allocator->deallocate(tmp.enclave, allocator->state);
+    rmw_enclave_options_fini(tmp.enclave, allocator);
+    // Error already set
     return ret;
   }
 
@@ -1003,8 +1057,14 @@ rmw_api_connextdds_init_options_fini(rmw_init_options_t * init_options)
 
   rcutils_allocator_t * allocator = &init_options->allocator;
   RCUTILS_CHECK_ALLOCATOR(allocator, return RMW_RET_INVALID_ARGUMENT);
-  allocator->deallocate(init_options->enclave, allocator->state);
-  rmw_ret_t ret = rmw_security_options_fini(&init_options->security_options, allocator);
+  rmw_ret_t ret;
+  if (init_options->enclave != NULL) {
+    ret = rmw_enclave_options_fini(init_options->enclave, allocator);
+    if (ret != RMW_RET_OK) {
+      return ret;
+    }
+  }
+  ret = rmw_security_options_fini(&init_options->security_options, allocator);
 
   *init_options = rmw_get_zero_initialized_init_options();
   return ret;
@@ -1070,6 +1130,23 @@ rmw_connextdds_parse_endpoint_qos_override_policy(
   }
 
   return RMW_RET_OK;
+}
+
+static std::optional<RMW_Connext_PublishMode>
+parse_publish_mode_qos(const char * publish_mode_str)
+{
+  RMW_CONNEXT_ASSERT(nullptr != publish_mode_str);
+
+  if (0 == std::strcmp(publish_mode_str, "synchronous")) {
+    return RMW_Connext_PublishMode::Synchronous;
+  }
+  if (0 == std::strcmp(publish_mode_str, "asynchronous")) {
+    return RMW_Connext_PublishMode::Asynchronous;
+  }
+  if (0 == std::strcmp(publish_mode_str, "auto") || 0 == std::strcmp(publish_mode_str, "")) {
+    return RMW_Connext_PublishMode::Auto;
+  }
+  return std::nullopt;
 }
 
 rmw_ret_t
@@ -1156,22 +1233,63 @@ rmw_api_connextdds_init(
   // context->actual_domain_id in rmw_context_impl_s::initialize_node()
   ctx_impl->domain_id = actual_domain_id;
 
-  // All publishers will use asynchronous publish mode unless
-  // RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE is set.
-  const char * use_default_publish_mode_env = nullptr;
+  // All publishers will use synchronous publish mode (Connext default) or unless
+  // RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE is set.
+  const char * user_topics_publish_mode_env = nullptr;
   const char * lookup_rc = rcutils_get_env(
-    RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE, &use_default_publish_mode_env);
+    RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE, &user_topics_publish_mode_env);
 
-  if (nullptr != lookup_rc || nullptr == use_default_publish_mode_env) {
+  if (nullptr != lookup_rc || nullptr == user_topics_publish_mode_env) {
     RMW_CONNEXT_LOG_ERROR_A_SET(
       "failed to lookup from environment: "
       "var=%s, "
       "rc=%s ",
-      RMW_CONNEXT_ENV_USE_DEFAULT_PUBLISH_MODE,
+      RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE,
       lookup_rc)
     return RMW_RET_ERROR;
   }
-  ctx_impl->use_default_publish_mode = '\0' != use_default_publish_mode_env[0];
+
+  const auto user_topics_publish_mode =
+    parse_publish_mode_qos(user_topics_publish_mode_env);
+  if (!user_topics_publish_mode.has_value()) {
+    RMW_CONNEXT_LOG_ERROR_A_SET(
+        "unexpected value for environment variable '%s': '%s'. "
+        "Allowed values are: 'synchronous', 'asynchronous', 'auto'",
+        RMW_CONNEXT_ENV_USER_TOPICS_PUBLISH_MODE,
+        user_topics_publish_mode_env)
+    return RMW_RET_ERROR;
+  }
+
+  ctx_impl->user_topics_publish_mode = user_topics_publish_mode.value();
+
+  // All built-in DataWriters will use synchronous publish mode (Connext default) unless
+  // RMW_CONNEXT_ENV_DISCOVERY_TOPICS_PUBLISH_MODE is set.
+  const char * discovery_topics_publish_mode_env = nullptr;
+  lookup_rc = rcutils_get_env(
+    RMW_CONNEXT_ENV_DISCOVERY_TOPICS_PUBLISH_MODE, &discovery_topics_publish_mode_env);
+
+  if (nullptr != lookup_rc || nullptr == discovery_topics_publish_mode_env) {
+    RMW_CONNEXT_LOG_ERROR_A_SET(
+      "failed to lookup from environment: "
+      "var=%s, "
+      "rc=%s ",
+      RMW_CONNEXT_ENV_DISCOVERY_TOPICS_PUBLISH_MODE,
+      lookup_rc)
+    return RMW_RET_ERROR;
+  }
+
+  const auto discovery_topics_publish_mode =
+    parse_publish_mode_qos(discovery_topics_publish_mode_env);
+  if (!discovery_topics_publish_mode.has_value()) {
+    RMW_CONNEXT_LOG_ERROR_A_SET(
+      "unexpected value for environment variable '%s': '%s'. "
+      "Allowed values are: 'synchronous', 'asynchronous', 'auto'",
+      RMW_CONNEXT_ENV_DISCOVERY_TOPICS_PUBLISH_MODE,
+      discovery_topics_publish_mode_env)
+    return RMW_RET_ERROR;
+  }
+
+  ctx_impl->discovery_topics_publish_mode = discovery_topics_publish_mode.value();
 
   // Check if the user specified a custom override policy for participant qos.
   const char * participant_qos_policy = nullptr;
