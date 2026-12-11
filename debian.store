@@ -1,1 +1,1 @@
-{"base": "ff49f849", "parent": "debian/rolling/rmw_connextdds_common", "previous": "59b1cbbd", "trim": "", "trimbase": ""}
+{"base": "59186bef", "parent": "debian/rolling/rmw_connextdds_common", "previous": "b77638b2", "trim": "", "trimbase": ""}
